@@ -1,0 +1,63 @@
+name: Build mingw-w64-libu2f-emu
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { msystem: MINGW64, arch: x86_64 }
+          - { msystem: UCRT64,  arch: ucrt-x86_64 }
+          - { msystem: CLANG64, arch: clang-x86_64 }
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Disable autocrlf
+        run: git config --global core.autocrlf input
+        shell: bash
+
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: true
+          install: >-
+            base-devel
+            git
+            mingw-w64-${{ matrix.arch }}-toolchain
+            mingw-w64-${{ matrix.arch }}-autotools
+            mingw-w64-${{ matrix.arch }}-autoconf-archive
+            mingw-w64-${{ matrix.arch }}-pkgconf
+            mingw-w64-${{ matrix.arch }}-openssl
+            mingw-w64-${{ matrix.arch }}-libcbor
+
+      - name: Build package
+        env:
+          MSYSTEM: ${{ matrix.msystem }}
+        run: |
+          cd mingw-w64-libu2f-emu
+          makepkg-mingw -sCLfc --noconfirm --noprogressbar
+
+      - name: Install package
+        env:
+          MSYSTEM: ${{ matrix.msystem }}
+        run: |
+          cd mingw-w64-libu2f-emu
+          pacman --noconfirm -U mingw-w64-*.pkg.tar.zst
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: libu2f-emu-${{ matrix.msystem }}
+          path: mingw-w64-libu2f-emu/mingw-w64-*.pkg.tar.zst
