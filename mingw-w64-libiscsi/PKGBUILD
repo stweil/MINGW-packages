@@ -1,0 +1,59 @@
+# Maintainer: Stefan Weil <sw@weilnetz.de>
+
+_realname=libiscsi
+pkgbase=mingw-w64-${_realname}
+pkgname=("${MINGW_PACKAGE_PREFIX}-${_realname}")
+# The latest release 1.20.3 cannot be built for Windows.
+_commit=ba431d597f2e6f031065ee44261503b7537d1dd9
+pkgver=1.20.3.r96.gba431d59
+pkgrel=1
+pkgdesc="Client-side library to implement the iSCSI protocol (mingw-w64)"
+arch=('any')
+mingw_arch=('ucrt64' 'clang64' 'clangarm64')
+url='https://github.com/sahlberg/libiscsi'
+msys2_references=(
+  'archlinux: libiscsi'
+)
+license=('spdx:LGPL-2.1-or-later AND GPL-2.0-or-later')
+depends=("${MINGW_PACKAGE_PREFIX}-gnutls")
+makedepends=("${MINGW_PACKAGE_PREFIX}-cc"
+             "${MINGW_PACKAGE_PREFIX}-autotools")
+source=("${_realname}-${_commit}.tar.gz::https://github.com/sahlberg/libiscsi/archive/${_commit}.tar.gz")
+sha256sums=('316b732771f3b6360695f79dc69003c2037a6683acd0cb656c8b2c965185a29f')
+
+prepare() {
+  cd "${srcdir}/${_realname}-${_commit}"
+
+  ./autogen.sh
+}
+
+build() {
+  mkdir -p "${srcdir}/build-${MSYSTEM}" && cd "${srcdir}/build-${MSYSTEM}"
+
+  ../${_realname}-${_commit}/configure \
+    --prefix="${MINGW_PREFIX}" \
+    --build="${MINGW_CHOST}" \
+    --host="${MINGW_CHOST}" \
+    --enable-shared \
+    --enable-static \
+    --disable-examples \
+    --disable-werror
+
+  make
+}
+
+package() {
+  cd "${srcdir}/build-${MSYSTEM}"
+
+  make DESTDIR="${pkgdir}" install
+
+  # The test tool is not built.
+  rm -f "${pkgdir}${MINGW_PREFIX}/share/man/man1/iscsi-test-cu.1"
+
+  install -Dm644 "${srcdir}/${_realname}-${_commit}/COPYING" \
+    "${pkgdir}${MINGW_PREFIX}/share/licenses/${_realname}/COPYING"
+  install -Dm644 "${srcdir}/${_realname}-${_commit}/LICENCE-LGPL-2.1.txt" \
+    "${pkgdir}${MINGW_PREFIX}/share/licenses/${_realname}/LICENCE-LGPL-2.1.txt"
+  install -Dm644 "${srcdir}/${_realname}-${_commit}/LICENCE-GPL-2.txt" \
+    "${pkgdir}${MINGW_PREFIX}/share/licenses/${_realname}/LICENCE-GPL-2.txt"
+}
