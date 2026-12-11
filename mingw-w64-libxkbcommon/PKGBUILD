@@ -1,0 +1,49 @@
+# Maintainer: Stefan Weil <sw@weilnetz.de>
+
+_realname=libxkbcommon
+pkgbase=mingw-w64-${_realname}
+pkgname=("${MINGW_PACKAGE_PREFIX}-${_realname}")
+pkgver=1.13.3
+pkgrel=1
+pkgdesc="Keymap handling library for toolkits and window systems (mingw-w64)"
+arch=('any')
+mingw_arch=('ucrt64' 'clang64' 'clangarm64')
+url='https://xkbcommon.org/'
+msys2_repository_url='https://github.com/xkbcommon/libxkbcommon'
+msys2_references=(
+  'archlinux: libxkbcommon'
+)
+license=('spdx:MIT')
+depends=("${MINGW_PACKAGE_PREFIX}-libxml2"
+         "${MINGW_PACKAGE_PREFIX}-xkeyboard-config")
+makedepends=("${MINGW_PACKAGE_PREFIX}-cc"
+             "${MINGW_PACKAGE_PREFIX}-meson"
+             "${MINGW_PACKAGE_PREFIX}-pkgconf"
+             'bison')
+source=("${_realname}-${pkgver}.tar.gz::https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-${pkgver}.tar.gz")
+sha256sums=('b50339154ec5351fe985cfa874cd3367e1e656b2688a1f23f3ed856fbb94d6f2')
+
+build() {
+  mkdir -p "${srcdir}/build-${MSYSTEM}" && cd "${srcdir}/build-${MSYSTEM}"
+
+  MSYS2_ARG_CONV_EXCL="--prefix=" \
+  ${MINGW_PREFIX}/bin/meson.exe setup \
+    --prefix="${MINGW_PREFIX}" \
+    --buildtype plain \
+    -Ddefault_library=both \
+    -Denable-x11=false \
+    -Denable-wayland=false \
+    -Denable-docs=false \
+    ../${_realname}-xkbcommon-${pkgver}
+
+  ${MINGW_PREFIX}/bin/meson.exe compile
+}
+
+package() {
+  cd "${srcdir}/build-${MSYSTEM}"
+
+  DESTDIR="${pkgdir}" ${MINGW_PREFIX}/bin/meson.exe install
+
+  install -Dm644 "${srcdir}/${_realname}-xkbcommon-${pkgver}/LICENSE" \
+    "${pkgdir}${MINGW_PREFIX}/share/licenses/${_realname}/LICENSE"
+}
