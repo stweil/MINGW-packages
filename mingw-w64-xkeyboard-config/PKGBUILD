@@ -1,0 +1,77 @@
+# Maintainer: Stefan Weil <sw@weilnetz.de>
+
+_realname=xkeyboard-config
+pkgbase=mingw-w64-${_realname}
+pkgname=("${MINGW_PACKAGE_PREFIX}-${_realname}")
+pkgver=2.49
+pkgrel=1
+pkgdesc="X keyboard configuration files (mingw-w64)"
+arch=('any')
+mingw_arch=('ucrt64' 'clang64' 'clangarm64')
+url='https://www.freedesktop.org/wiki/Software/XKeyboardConfig/'
+msys2_repository_url='https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config'
+msys2_references=(
+  'archlinux: xkeyboard-config'
+)
+license=('spdx:MIT')
+makedepends=("${MINGW_PACKAGE_PREFIX}-gettext-tools"
+             "${MINGW_PACKAGE_PREFIX}-meson"
+             "${MINGW_PACKAGE_PREFIX}-pkgconf"
+             "${MINGW_PACKAGE_PREFIX}-python"
+             'perl')
+source=("${_realname}-${pkgver}.tar.gz::https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/archive/${_realname}-${pkgver}/${_realname}-${_realname}-${pkgver}.tar.gz")
+sha256sums=('deda99f75a41532db85661cac01793c9b48b5e68a78ecd259fe8b3a7d8fddd61')
+noextract=("${_realname}-${pkgver}.tar.gz")
+
+# Aliases which upstream provides as symbolic links.
+_symbols_aliases=(
+  'caps:capslock'
+  'esperanto:epo'
+  'grp:group'
+  'japan:jp'
+  'korean:kr'
+  'lv2:level2'
+  'lv3:level3'
+  'lv5:level5'
+)
+
+prepare() {
+  # The archive contains symbolic links to files which are extracted later.
+  tar -xf "${srcdir}/${_realname}-${pkgver}.tar.gz" -C "${srcdir}" ||
+    tar -xf "${srcdir}/${_realname}-${pkgver}.tar.gz" -C "${srcdir}"
+}
+
+build() {
+  mkdir -p "${srcdir}/build-${MSYSTEM}" && cd "${srcdir}/build-${MSYSTEM}"
+
+  MSYS2_ARG_CONV_EXCL="--prefix=" \
+  ${MINGW_PREFIX}/bin/meson.exe setup \
+    --prefix="${MINGW_PREFIX}" \
+    --buildtype plain \
+    ../${_realname}-${_realname}-${pkgver}
+
+  ${MINGW_PREFIX}/bin/meson.exe compile
+}
+
+package() {
+  cd "${srcdir}/build-${MSYSTEM}"
+
+  DESTDIR="${pkgdir}" ${MINGW_PREFIX}/bin/meson.exe install
+
+  # Symbolic links are not reliable on Windows: install copies instead.
+  local _datadir="${pkgdir}${MINGW_PREFIX}/share"
+  local _alias
+  for _alias in "${_symbols_aliases[@]}"; do
+    rm -f "${_datadir}/xkeyboard-config-2/symbols/${_alias%%:*}"
+    cp "${_datadir}/xkeyboard-config-2/symbols/${_alias##*:}" \
+      "${_datadir}/xkeyboard-config-2/symbols/${_alias%%:*}"
+  done
+  rm -f "${_datadir}/pkgconfig/xkeyboard-config.pc"
+  cp "${_datadir}/pkgconfig/xkeyboard-config-2.pc" \
+    "${_datadir}/pkgconfig/xkeyboard-config.pc"
+  # The legacy directory share/X11/xkb is not installed.
+  rm -rf "${_datadir}/X11"
+
+  install -Dm644 "${srcdir}/${_realname}-${_realname}-${pkgver}/COPYING" \
+    "${pkgdir}${MINGW_PREFIX}/share/licenses/${_realname}/COPYING"
+}
